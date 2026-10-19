@@ -7,6 +7,10 @@ withDefaults(
     type?: 'button' | 'submit'
     disabled?: boolean
     loading?: boolean
+    /** Рендерит кнопку как <a>, напр. для внешней ссылки на сайт банка. */
+    href?: string | null
+    target?: string
+    rel?: string
   }>(),
   {
     variant: 'primary',
@@ -15,12 +19,26 @@ withDefaults(
     type: 'button',
     disabled: false,
     loading: false,
+    href: null,
+    target: undefined,
+    rel: undefined,
   },
 )
 </script>
 
 <template>
+  <a
+    v-if="href"
+    :href="href"
+    :target="target"
+    :rel="rel"
+    class="btn"
+    :class="[`btn--${variant}`, `btn--${size}`, { 'btn--block': block }]"
+  >
+    <slot />
+  </a>
   <button
+    v-else
     :type="type"
     class="btn"
     :class="[`btn--${variant}`, `btn--${size}`, { 'btn--block': block, 'btn--loading': loading }]"

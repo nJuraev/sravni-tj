@@ -4,7 +4,6 @@ import { useRoute } from 'vue-router'
 import { useHead } from '@unhead/vue'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
-import LeadModal from '@/components/lead/LeadModal.vue'
 import SkeletonCard from '@/components/ui/SkeletonCard.vue'
 import { WIRE_LOCALE } from '@/types/api'
 import { getLocaleFromRoute } from '@/router/locale'
@@ -49,7 +48,6 @@ useHead({
       </RouterView>
     </main>
     <AppFooter />
-    <LeadModal />
   </div>
 </template>
 

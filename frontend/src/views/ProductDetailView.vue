@@ -9,7 +9,6 @@ import { ApiError } from '@/api/errors'
 import { useLocalizedField } from '@/composables/useLocalizedField'
 import { useProductDisplay } from '@/composables/useProductDisplay'
 import { useCompareStore } from '@/stores/compare'
-import { useLeadModalStore } from '@/stores/leadModal'
 import { formatMoney, formatRateRange } from '@/lib/format'
 import RateTierTable from '@/components/product/RateTierTable.vue'
 import ProductCalculator from '@/components/product/ProductCalculator.vue'
@@ -27,7 +26,7 @@ const api = useApi()
 const { name, value } = useLocalizedField()
 const { activeFeatures, featureLabel, categoryLabel } = useProductDisplay()
 const compare = useCompareStore()
-const leadModal = useLeadModalStore()
+const bankLink = computed(() => displayProduct.value?.source_url || displayProduct.value?.bank.website || null)
 
 const loc = computed(() => locale.value as Locale)
 const product = ref<Product | null>(null)
@@ -343,13 +342,6 @@ watch(() => props.id, (id) => load(id))
           </BaseCard>
 
           <p v-if="parsedAt" class="detail__parsed">{{ t('product.parsedAt') }}: {{ parsedAt }}</p>
-          <a
-            v-if="displayProduct.source_url"
-            :href="displayProduct.source_url"
-            target="_blank"
-            rel="noopener"
-            class="detail__source-link"
-          >{{ t('product.viewOnBankSite') }} ↗</a>
 
           <FaqBlock :title="t('product.faq.title')" :items="faqItems" />
         </div>
@@ -357,8 +349,15 @@ watch(() => props.id, (id) => load(id))
         <aside class="detail__aside">
           <ProductCalculator :product="displayProduct" />
           <div class="detail__actions">
-            <BaseButton variant="primary" block @click="leadModal.open(displayProduct)">
-              {{ t('common.apply') }}
+            <BaseButton
+              v-if="bankLink"
+              variant="primary"
+              block
+              :href="bankLink"
+              target="_blank"
+              rel="noopener"
+            >
+              {{ t('product.viewOnBankSite') }}
             </BaseButton>
             <BaseButton
               :variant="inCompare ? 'ghost' : 'secondary'"
@@ -496,13 +495,6 @@ watch(() => props.id, (id) => load(id))
   flex-direction: column;
   gap: var(--space-2);
   color: var(--color-text-secondary);
-}
-.detail__source-link {
-  font-size: var(--fs-xs);
-  color: var(--color-text-muted);
-}
-.detail__source-link:hover {
-  color: var(--color-primary);
 }
 .detail__aside {
   display: flex;

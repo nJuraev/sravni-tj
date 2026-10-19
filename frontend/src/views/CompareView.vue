@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n'
 import RouterLink from '@/components/nav/LocaleLink.vue'
 import type { Locale, Product } from '@/types/api'
 import { useCompareStore } from '@/stores/compare'
-import { useLeadModalStore } from '@/stores/leadModal'
 import { useLocalizedField } from '@/composables/useLocalizedField'
 import { useProductDisplay } from '@/composables/useProductDisplay'
 import { useSeo } from '@/composables/useSeo'
@@ -20,13 +19,16 @@ const { t, locale } = useI18n()
 useSeo({ title: t('compare.title'), description: t('compare.seoDescription'), noindex: true, hreflang: false })
 
 const compare = useCompareStore()
-const leadModal = useLeadModalStore()
 const { name } = useLocalizedField()
 const { activeFeatures, featureLabel, categoryLabel } = useProductDisplay()
 
 const loc = computed(() => locale.value as Locale)
 const products = computed<Product[]>(() => compare.items)
 const isEmpty = computed(() => products.value.length === 0)
+
+function bankLink(p: Product): string | null {
+  return p.source_url || p.bank.website || null
+}
 
 // Hide the rate for interest-free installments (rate_max === 0), mirroring cards.
 function showsRate(p: Product): boolean {
@@ -123,8 +125,15 @@ const rows = computed(() => {
                   {{ name(p) }}
                 </RouterLink>
                 <div class="compare__head-actions">
-                  <BaseButton variant="primary" size="sm" @click="leadModal.open(p)">
-                    {{ t('common.apply') }}
+                  <BaseButton
+                    v-if="bankLink(p)"
+                    variant="primary"
+                    size="sm"
+                    :href="bankLink(p)"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    {{ t('product.viewOnBankSite') }}
                   </BaseButton>
                   <BaseButton variant="ghost" size="sm" @click="compare.remove(p.id)">
                     {{ t('compare.remove') }}

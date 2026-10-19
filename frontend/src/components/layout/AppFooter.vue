@@ -18,6 +18,9 @@ const year = new Date().getFullYear()
         <p v-if="USE_MOCKS" class="footer__line footer__line--mock">{{ t('footer.mockNotice') }}</p>
       </div>
     </div>
+    <div class="container">
+      <p class="footer__disclaimer">{{ t('footer.disclaimer') }}</p>
+    </div>
   </footer>
 </template>
 
@@ -50,6 +53,13 @@ const year = new Date().getFullYear()
 }
 .footer__meta {
   text-align: right;
+}
+.footer__disclaimer {
+  font-size: var(--fs-xs);
+  color: var(--color-text-muted);
+  padding-top: var(--space-4);
+  margin-top: var(--space-4);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 @media (max-width: 640px) {
   .footer__meta {

@@ -6,7 +6,6 @@ import type { Locale, Product } from '@/types/api'
 import { useLocalizedField } from '@/composables/useLocalizedField'
 import { useProductDisplay } from '@/composables/useProductDisplay'
 import { useCompareStore } from '@/stores/compare'
-import { useLeadModalStore } from '@/stores/leadModal'
 import { formatMoney, formatRateRangeValue } from '@/lib/format'
 import BaseBadge from '@/components/ui/BaseBadge.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -17,7 +16,7 @@ const { t, locale } = useI18n()
 const { name } = useLocalizedField()
 const { activeFeatures, featureLabel, subcategoryLabel } = useProductDisplay()
 const compare = useCompareStore()
-const leadModal = useLeadModalStore()
+const bankLink = computed(() => props.product.source_url || props.product.bank.website || null)
 
 const loc = computed(() => locale.value as Locale)
 
@@ -124,8 +123,15 @@ function toggleCompare() {
 
     <!-- Действия -->
     <div class="prow__actions">
-      <BaseButton variant="primary" size="sm" @click="leadModal.open(product)">
-        {{ t('common.apply') }}
+      <BaseButton
+        v-if="bankLink"
+        variant="primary"
+        size="sm"
+        :href="bankLink"
+        target="_blank"
+        rel="noopener"
+      >
+        {{ t('product.viewOnBankSite') }}
       </BaseButton>
       <BaseButton
         :variant="inCompare ? 'ghost' : 'secondary'"

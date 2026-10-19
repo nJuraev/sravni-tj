@@ -50,12 +50,12 @@ $env:VITE_USE_MOCKS="false"; $env:VITE_API_BASE_URL="http://localhost:8000/api";
 src/
   api/          # client + типизированные ошибки + моки (fixtures/handlers)
   assets/styles # tokens.css (палитра eskhata, CSS-переменные) + base.css
-  components/   # ui/ (BaseButton, BaseCard, …), layout/, catalog/, product/, lead/
+  components/   # ui/ (BaseButton, BaseCard, …), layout/, catalog/, product/
   composables/  # useCatalogQuery (URL↔фильтры), useLocalizedField, useProductDisplay
   i18n/         # vue-i18n, locales/ru.json + tg.json
   lib/          # calculator (аннуитет/проценты), format, rateTiers
   router/       # маршруты: / → /credit, /:category, /product/:id, /compare
-  stores/       # Pinia: compare (лимит 4), leadModal
+  stores/       # Pinia: compare (лимит 4)
   types/        # api.ts — отражает docs/api/contracts.md (ЗАМОРОЖЕНО)
   views/        # CatalogView, ProductDetailView, CompareView, NotFoundView
 ```
