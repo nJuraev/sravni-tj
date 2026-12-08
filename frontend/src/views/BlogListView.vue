@@ -8,6 +8,7 @@ import { useSeo } from '@/composables/useSeo'
 import { useLocalizedField } from '@/composables/useLocalizedField'
 import { ApiError } from '@/api/errors'
 import ArticleCard from '@/components/blog/ArticleCard.vue'
+import AdSlot from '@/components/common/AdSlot.vue'
 import CatalogPagination from '@/components/catalog/CatalogPagination.vue'
 import SkeletonCard from '@/components/ui/SkeletonCard.vue'
 import StateMessage from '@/components/ui/StateMessage.vue'
@@ -31,6 +32,18 @@ const articles = ref<Article[]>([])
 const pagination = ref<Pagination | null>(null)
 const status = ref<'loading' | 'loaded' | 'error'>('loading')
 const isEmpty = computed(() => status.value === 'loaded' && articles.value.length === 0)
+
+// In-feed Yandex ad ("лента" format) every N articles — counter resets per
+// page (articles.value is the current page's list), so page 2 never opens on an ad.
+const AD_EVERY_N_ARTICLES = 5
+const feedItems = computed(() => {
+  const items: Array<{ kind: 'article'; article: Article } | { kind: 'ad'; key: string }> = []
+  articles.value.forEach((a, i) => {
+    items.push({ kind: 'article', article: a })
+    if ((i + 1) % AD_EVERY_N_ARTICLES === 0) items.push({ kind: 'ad', key: `ad-${a.id}` })
+  })
+  return items
+})
 
 const telegramChannelUrl = ref<string | null>(null)
 async function loadTelegramChannelUrl() {
@@ -143,7 +156,10 @@ watch([activeCategory, activePage], () => load())
 
     <template v-else>
       <div class="blog__grid">
-        <ArticleCard v-for="a in articles" :key="a.id" :article="a" />
+        <template v-for="item in feedItems" :key="item.kind === 'article' ? item.article.id : item.key">
+          <ArticleCard v-if="item.kind === 'article'" :article="item.article" />
+          <AdSlot v-else type="feed" class="blog__ad" />
+        </template>
       </div>
       <CatalogPagination v-if="pagination" :pagination="pagination" @change="setPage" />
     </template>
@@ -195,5 +211,8 @@ watch([activeCategory, activePage], () => load())
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: var(--space-5);
+}
+.blog__ad {
+  grid-column: 1 / -1;
 }
 </style>

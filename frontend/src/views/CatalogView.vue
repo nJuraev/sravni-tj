@@ -9,6 +9,7 @@ import { useCatalogQuery } from '@/composables/useCatalogQuery'
 import CatalogFilters from '@/components/catalog/CatalogFilters.vue'
 import CatalogPagination from '@/components/catalog/CatalogPagination.vue'
 import ProductCard from '@/components/catalog/ProductCard.vue'
+import AdSlot from '@/components/common/AdSlot.vue'
 import SkeletonCard from '@/components/ui/SkeletonCard.vue'
 import StateMessage from '@/components/ui/StateMessage.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -61,6 +62,18 @@ useSeo({
 })
 
 const isEmpty = computed(() => status.value === 'loaded' && products.value.length === 0)
+
+// In-feed Yandex ad every N products — counter resets per page (products.value
+// is the current page's list), so page 2 never opens on an ad.
+const AD_EVERY_N_PRODUCTS = 5
+const catalogItems = computed(() => {
+  const items: Array<{ kind: 'product'; product: Product } | { kind: 'ad'; key: string }> = []
+  products.value.forEach((p, i) => {
+    items.push({ kind: 'product', product: p })
+    if ((i + 1) % AD_EVERY_N_PRODUCTS === 0) items.push({ kind: 'ad', key: `ad-${p.id}` })
+  })
+  return items
+})
 
 const telegramChannelUrl = ref<string | null>(null)
 async function loadTelegramChannelUrl() {
@@ -147,7 +160,10 @@ watch(query, (q) => load(q), { deep: true })
 
       <template v-else>
         <div class="catalog__list">
-          <ProductCard v-for="p in products" :key="p.id" :product="p" />
+          <template v-for="item in catalogItems" :key="item.kind === 'product' ? item.product.id : item.key">
+            <ProductCard v-if="item.kind === 'product'" :product="item.product" />
+            <AdSlot v-else />
+          </template>
         </div>
         <CatalogPagination v-if="pagination" :pagination="pagination" @change="setPage" />
       </template>

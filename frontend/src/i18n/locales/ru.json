@@ -59,6 +59,9 @@
     "blogSubtitle": "Ежедневные обзоры ставок, курсов и предложений банков — в нашем Telegram-канале",
     "button": "Подписаться в Telegram"
   },
+  "adSlot": {
+    "label": "Реклама"
+  },
   "catalog": {
     "creditsTitle": "Каталог кредитов",
     "depositsTitle": "Каталог депозитов",

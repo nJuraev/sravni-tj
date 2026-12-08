@@ -12,6 +12,7 @@ import SkeletonCard from '@/components/ui/SkeletonCard.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BankRateCard from '@/components/rates/BankRateCard.vue'
 import FaqBlock, { type FaqItem } from '@/components/seo/FaqBlock.vue'
+import AdSlot from '@/components/common/AdSlot.vue'
 
 interface BankRateGroup {
   bank: Bank
@@ -180,6 +181,8 @@ async function subscribeToTelegram() {
     </div>
 
     <FaqBlock class="rates__faq" :title="t('ratesPage.faq.title')" :items="faqItems" />
+
+    <AdSlot class="rates__ad" />
   </div>
 </template>
 
@@ -268,5 +271,8 @@ async function subscribeToTelegram() {
 .rates__faq {
   margin-top: var(--space-10);
   max-width: 720px;
+}
+.rates__ad {
+  margin-top: var(--space-10);
 }
 </style>

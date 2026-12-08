@@ -59,6 +59,9 @@
     "blogSubtitle": "Шарҳи ҳаррӯзаи фоизҳо, қурбҳо ва пешниҳодҳои бонкҳо — дар канали мо дар Telegram",
     "button": "Дар Telegram обуна шудан"
   },
+  "adSlot": {
+    "label": "Реклама"
+  },
   "catalog": {
     "creditsTitle": "Феҳристи қарзҳо",
     "depositsTitle": "Феҳристи амонатҳо",
