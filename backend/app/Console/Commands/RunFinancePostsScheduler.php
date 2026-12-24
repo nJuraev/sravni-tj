@@ -16,34 +16,45 @@ use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 /**
- * Единственный cron-триггер ежедневных постов в Telegram-канал (Railway
- * cronSchedule "*\/10 * * * *", см. backend/railway.telegram-posts.json).
- * На каждый прогон (раз в 10 минут, весь день):
- *  1. Если ещё не подошло время (до 04:00 UTC = 09:00 Душанбе) или сегодня
- *     уже сгенерировали пост — генерацию пропускаем.
- *  2. Иначе выбираем тип дня (PostTopicSelector::WEEKLY_PATTERN), генерируем
- *     текст через LLM, сохраняем FinancePost со случайным send_at (+1..90 мин).
- *  3. Отправляем все FinancePost со status=pending и send_at <= now() —
- *     поэтому фактическая задержка отправки = random(1..90 мин) + до ~10 мин
- *     ожидания следующего тика этого крона.
+ * Единственный cron-триггер ежедневного поста в Telegram-канал (Railway
+ * cronSchedule "0 4 * * *" = 04:00 UTC = 09:00 Душанбе, один раз в сутки,
+ * см. backend/railway.telegram-posts.json).
  *
- * Один процесс на весь функционал — отдельной delayed-очереди с воркером
- * не заводим: SendFinancePostJob диспатчится как обычный Job под глобальным
- * QUEUE_CONNECTION=sync (тот же приём, что и DispatchRateAlerts) — выполняется
- * синхронно в этом же вызове, без database-подключения очереди.
+ * Один прогон = весь жизненный цикл поста дня, без второго тика и без
+ * отдельной delayed-очереди/воркера:
+ *  1. Если сегодня уже сгенерировали пост (защита от повторного запуска —
+ *     ручной перезапуск, retry Railway) — выходим.
+ *  2. Выбираем тип дня (PostTopicSelector::WEEKLY_PATTERN), генерируем текст
+ *     через LLM, сохраняем FinancePost, зеркалим в блог (FinancePostPublisher).
+ *  3. `sleep()` на random(1..30 мин) ПРЯМО В ЭТОМ ПРОЦЕССЕ — имитация
+ *     "не бота", чтобы пост не улетал в канал секунда-в-секунду после
+ *     генерации. Раньше это делалось через send_at + повторные тики того же
+ *     крона каждые 10 минут; теперь крон сам срабатывает раз в сутки, так что
+ *     ждать нечего — ждём тут же.
+ *  4. Отправляем (SendFinancePostJob::dispatch() — под глобальным
+ *     QUEUE_CONNECTION=sync выполняется синхронно тут же, тот же приём, что и
+ *     DispatchRateAlerts).
  *
- * Если LLM недоступен — генерация просто повторится на следующем тике (через
- * 10 минут), а не только на следующий день, как было бы при once-a-day cron.
+ * Компромисс: если LLM/генерация упадёт — повтора в тот же день больше нет
+ * (раньше был на следующем тике, через 10 минут) — пост дня просто пропускается
+ * до завтра. Осознанно принято ради однократного крона (см. ТЗ.md §12.31).
+ *
+ * News-посты (kind='news', FinancePostController::storeFromSource) сюда не
+ * относятся — у них свой триггер (ручная вставка админом) и с этого же §12.31
+ * собственная отправка сразу, без sleep (см. тот контроллер).
  */
 class RunFinancePostsScheduler extends Command
 {
+    // Защитный гейт на случай, если крон вдруг сработает раньше расписания
+    // (ручной запуск, сбой Railway) — сама отправка больше не завязана на это
+    // время, крон уже настроен на 04:00 UTC напрямую.
     private const GENERATE_AFTER_HOUR_UTC = 4; // 09:00 Душанбе (UTC+5)
 
     private const EXCERPT_MAX_CHARS = 200;
 
     protected $signature = 'posts:run-scheduler';
 
-    protected $description = 'Генерирует пост дня (если ещё не сгенерирован и подошло время) и отправляет посты, чьё время пришло';
+    protected $description = 'Генерирует пост дня и отправляет его в Telegram (с паузой 1-30 мин внутри этого же прогона)';
 
     public function handle(
         PostTopicSelector $topicSelector,
@@ -53,7 +64,6 @@ class RunFinancePostsScheduler extends Command
         FinancePostPublisher $publisher,
     ): int {
         $this->maybeGenerateTodaysPost($topicSelector, $productSelector, $rateSnapshot, $llm, $publisher);
-        $this->dispatchDuePosts();
 
         return self::SUCCESS;
     }
@@ -116,7 +126,11 @@ class RunFinancePostsScheduler extends Command
         }
 
         $generatedAt = now();
-        $sendAt = $generatedAt->clone()->addMinutes(random_int(1, 90));
+        $delaySeconds = random_int(
+            (int) config('services.finance_posts.min_send_delay_seconds', 60),
+            (int) config('services.finance_posts.max_send_delay_seconds', 1800),
+        );
+        $sendAt = $generatedAt->clone()->addSeconds($delaySeconds);
 
         $post = FinancePost::create([
             'kind' => $kind,
@@ -132,19 +146,15 @@ class RunFinancePostsScheduler extends Command
         // Зеркалирование в блог + картинка (для currency — no-op, см. publish()).
         $publisher->publish($post, $context);
 
-        $this->info("Пост #{$post->id} ({$kind}) сгенерирован, отправка запланирована на {$sendAt->toDateTimeString()}.");
-    }
+        $this->info("Пост #{$post->id} ({$kind}) сгенерирован, отправка через {$delaySeconds} сек.");
 
-    private function dispatchDuePosts(): void
-    {
-        FinancePost::query()
-            ->where('status', 'pending')
-            ->where('send_at', '<=', now())
-            ->get()
-            ->each(function (FinancePost $post): void {
-                SendFinancePostJob::dispatch($post->id);
-                $this->info("Пост #{$post->id} отправлен.");
-            });
+        // Пауза прямо в этом же прогоне крона (см. докблок класса) — second
+        // тик для "дождаться send_at" больше не предусмотрен.
+        sleep($delaySeconds);
+
+        SendFinancePostJob::dispatch($post->id);
+
+        $this->info("Пост #{$post->id} отправлен.");
     }
 
     /**

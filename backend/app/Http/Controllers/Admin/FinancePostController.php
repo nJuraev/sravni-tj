@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Admin\AdminFinancePostResource;
+use App\Jobs\SendFinancePostJob;
 use App\Models\FinancePost;
 use App\Services\FinancePostPublisher;
 use App\Services\LlmService;
@@ -39,8 +40,11 @@ class FinancePostController extends Controller
      * POST /api/admin/finance-posts/from-source — внеплановый пост по внешнему
      * источнику (например, новость Нацбанка): админ вставляет заголовок/текст,
      * LLM пересказывает своими словами (не публикует исходник дословно —
-     * стиль канала + авторские права). Без предпросмотра — сразу status=pending
-     * со случайным send_at, как и автоматические посты (см. RunFinancePostsScheduler).
+     * стиль канала + авторские права). Без предпросмотра — отправляется сразу,
+     * без паузы (в отличие от RunFinancePostsScheduler — это ручное действие
+     * админа, не автопост, маскировать "под человека" тут нечего и незачем;
+     * см. ТЗ.md §12.31). Пауза в HTTP-запросе админки была бы к тому же плохой
+     * идеей — держала бы страницу открытой на минуты.
      */
     public function storeFromSource(Request $request, LlmService $llm, FinancePostPublisher $publisher): JsonResponse
     {
@@ -72,12 +76,18 @@ class FinancePostController extends Controller
             'body' => $body,
             'status' => 'pending',
             'generated_at' => $generatedAt,
-            'send_at' => $generatedAt->clone()->addMinutes(random_int(1, 90)),
+            'send_at' => $generatedAt,
         ]);
 
         // publish() мутирует этот же $post (image_url) — повторный fetch не нужен.
         $publisher->publish($post, $context);
 
-        return response()->json(['data' => new AdminFinancePostResource($post)], Response::HTTP_CREATED);
+        // Сразу, без задержки (см. докблок метода) — SendFinancePostJob под
+        // QUEUE_CONNECTION=sync выполняется синхронно тут же; status/sent_at
+        // пишутся в БД на отдельном fetch внутри джобы, поэтому re-fetch'аем
+        // $post, иначе ответ уйдёт со старым status=pending.
+        SendFinancePostJob::dispatch($post->id);
+
+        return response()->json(['data' => new AdminFinancePostResource($post->fresh())], Response::HTTP_CREATED);
     }
 }

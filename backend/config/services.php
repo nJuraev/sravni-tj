@@ -65,12 +65,20 @@ return [
         'model' => env('AI_MODEL'),
     ],
 
-    // Генерация картинок к постам (ImageGenerationService) — отдельный ключ,
-    // т.к. AI_API_KEY выше сейчас настроен на DeepSeek напрямую (только текст,
-    // без image-моделей). Картинки поддерживает только OpenRouter.
+    // Генерация картинок к постам (ImageGenerationService) — отдельный ключ от
+    // 'ai' выше: Images API логически не зависит от выбора текстового
+    // провайдера/модели, даже когда оба сейчас openrouter.
     'image_ai' => [
         'api_key' => env('OPENROUTER_IMAGE_API_KEY'),
         'model' => env('OPENROUTER_IMAGE_MODEL', 'black-forest-labs/flux-3.1-image'),
+    ],
+
+    // Пауза перед отправкой поста дня в Telegram (RunFinancePostsScheduler) —
+    // имитация "не бота", см. ТЗ.md §12.31. Тестам нужно 0/0, чтобы не спать
+    // реально — отсюда конфиг, а не константы в коде.
+    'finance_posts' => [
+        'min_send_delay_seconds' => (int) env('FINANCE_POST_MIN_SEND_DELAY_SECONDS', 60),
+        'max_send_delay_seconds' => (int) env('FINANCE_POST_MAX_SEND_DELAY_SECONDS', 1800),
     ],
 
 ];
