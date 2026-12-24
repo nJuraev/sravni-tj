@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Jobs\SendFinancePostJob;
 use App\Models\FinancePost;
 use App\Services\CurrencyRateSnapshotService;
+use App\Services\FinancePostPublisher;
 use App\Services\LlmService;
 use App\Services\PostTopicSelector;
 use App\Services\ProductSpotlightSelector;
@@ -49,8 +50,9 @@ class RunFinancePostsScheduler extends Command
         ProductSpotlightSelector $productSelector,
         CurrencyRateSnapshotService $rateSnapshot,
         LlmService $llm,
+        FinancePostPublisher $publisher,
     ): int {
-        $this->maybeGenerateTodaysPost($topicSelector, $productSelector, $rateSnapshot, $llm);
+        $this->maybeGenerateTodaysPost($topicSelector, $productSelector, $rateSnapshot, $llm, $publisher);
         $this->dispatchDuePosts();
 
         return self::SUCCESS;
@@ -61,6 +63,7 @@ class RunFinancePostsScheduler extends Command
         ProductSpotlightSelector $productSelector,
         CurrencyRateSnapshotService $rateSnapshot,
         LlmService $llm,
+        FinancePostPublisher $publisher,
     ): void {
         if (now()->hour < self::GENERATE_AFTER_HOUR_UTC) {
             return;
@@ -125,6 +128,9 @@ class RunFinancePostsScheduler extends Command
             'generated_at' => $generatedAt,
             'send_at' => $sendAt,
         ]);
+
+        // Зеркалирование в блог + картинка (для currency — no-op, см. publish()).
+        $publisher->publish($post, $context);
 
         $this->info("Пост #{$post->id} ({$kind}) сгенерирован, отправка запланирована на {$sendAt->toDateTimeString()}.");
     }

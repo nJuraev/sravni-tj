@@ -59,7 +59,18 @@ return [
     'ai' => [
         'provider' => env('AI_PROVIDER', 'openrouter'),
         'api_key' => env('AI_API_KEY'),
+        // Пусто → цепочка моделей по умолчанию (LlmService::DEFAULT_MODEL_CHAINS,
+        // основная + резервные при 429/5xx/пустом ответе). Можно задать списком
+        // через запятую, чтобы переопределить всю цепочку.
         'model' => env('AI_MODEL'),
+    ],
+
+    // Генерация картинок к постам (ImageGenerationService) — отдельный ключ,
+    // т.к. AI_API_KEY выше сейчас настроен на DeepSeek напрямую (только текст,
+    // без image-моделей). Картинки поддерживает только OpenRouter.
+    'image_ai' => [
+        'api_key' => env('OPENROUTER_IMAGE_API_KEY'),
+        'model' => env('OPENROUTER_IMAGE_MODEL', 'black-forest-labs/flux-3.1-image'),
     ],
 
 ];

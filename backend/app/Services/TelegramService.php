@@ -74,6 +74,58 @@ class TelegramService
     }
 
     /**
+     * Фото с подписью — photo передаётся URL-ом (не multipart), Telegram сам
+     * скачивает файл по ссылке. caption ограничен Telegram 1024 символами
+     * (вдвое меньше, чем у sendMessage) — вызывающий код должен это учитывать.
+     */
+    public function sendPhoto(
+        int $chatId,
+        string $photoUrl,
+        ?string $caption = null,
+        ?string $parseMode = null,
+    ): bool {
+        $token = config('services.telegram.bot_token');
+
+        if (empty($token)) {
+            Log::warning('Telegram bot_token is not configured; photo not sent.', ['chat_id' => $chatId]);
+
+            return false;
+        }
+
+        $payload = array_filter([
+            'chat_id' => $chatId,
+            'photo' => $photoUrl,
+            'caption' => $caption,
+            'parse_mode' => $parseMode,
+        ], static fn (mixed $value): bool => $value !== null);
+
+        try {
+            $response = Http::asJson()
+                ->timeout(10)
+                ->post("https://api.telegram.org/bot{$token}/sendPhoto", $payload);
+
+            if (! $response->successful()) {
+                Log::error('Telegram sendPhoto failed.', [
+                    'chat_id' => $chatId,
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+
+                return false;
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            Log::error('Telegram sendPhoto threw an exception.', [
+                'chat_id' => $chatId,
+                'exception' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    /**
      * Обязателен после тапа на inline-кнопку — иначе у пользователя кнопка
      * "крутится" (Telegram ждёт ack), даже если текст всплывающей подсказки
      * не нужен.

@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Admin\AdminFinancePostResource;
 use App\Models\FinancePost;
+use App\Services\FinancePostPublisher;
 use App\Services\LlmService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -41,7 +42,7 @@ class FinancePostController extends Controller
      * стиль канала + авторские права). Без предпросмотра — сразу status=pending
      * со случайным send_at, как и автоматические посты (см. RunFinancePostsScheduler).
      */
-    public function storeFromSource(Request $request, LlmService $llm): JsonResponse
+    public function storeFromSource(Request $request, LlmService $llm, FinancePostPublisher $publisher): JsonResponse
     {
         $data = $request->validate([
             'source_title' => ['nullable', 'string', 'max:255'],
@@ -73,6 +74,9 @@ class FinancePostController extends Controller
             'generated_at' => $generatedAt,
             'send_at' => $generatedAt->clone()->addMinutes(random_int(1, 90)),
         ]);
+
+        // publish() мутирует этот же $post (image_url) — повторный fetch не нужен.
+        $publisher->publish($post, $context);
 
         return response()->json(['data' => new AdminFinancePostResource($post)], Response::HTTP_CREATED);
     }

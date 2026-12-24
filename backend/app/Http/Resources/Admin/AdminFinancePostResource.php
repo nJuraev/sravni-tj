@@ -31,6 +31,8 @@ class AdminFinancePostResource extends JsonResource
             'kind' => $this->kind,
             'subject_label' => $subjectLabel,
             'body' => $this->body,
+            'image_url' => $this->image_url,
+            'article_id' => $this->article?->id,
             'status' => $this->status,
             'generated_at' => optional($this->generated_at)->toIso8601ZuluString(),
             'send_at' => optional($this->send_at)->toIso8601ZuluString(),

@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Сгенерированный пост для Telegram-канала. kind различает источник контекста
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $subject_type
  * @property int|null $subject_id
  * @property string $body
+ * @property string|null $image_url
  * @property string $status
  * @property \Illuminate\Support\Carbon $generated_at
  * @property \Illuminate\Support\Carbon $send_at
@@ -35,6 +37,7 @@ class FinancePost extends Model
         'subject_type',
         'subject_id',
         'body',
+        'image_url',
         'status',
         'generated_at',
         'send_at',
@@ -70,5 +73,11 @@ class FinancePost extends Model
         }
 
         return Product::find($this->subject_id);
+    }
+
+    /** @return HasOne<Article, $this> */
+    public function article(): HasOne
+    {
+        return $this->hasOne(Article::class, 'finance_post_id');
     }
 }

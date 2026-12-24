@@ -32,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $related_bank_id
  * @property int|null $related_product_id
  * @property Carbon|null $telegram_sent_at
+ * @property int|null $finance_post_id
  */
 class Article extends Model
 {
@@ -53,6 +54,7 @@ class Article extends Model
         'author_name',
         'related_bank_id',
         'related_product_id',
+        'finance_post_id',
     ];
 
     protected $casts = [
@@ -84,6 +86,12 @@ class Article extends Model
     public function relatedProduct(): BelongsTo
     {
         return $this->belongsTo(Product::class, 'related_product_id');
+    }
+
+    /** @return BelongsTo<FinancePost, $this> */
+    public function financePost(): BelongsTo
+    {
+        return $this->belongsTo(FinancePost::class, 'finance_post_id');
     }
 
     /**

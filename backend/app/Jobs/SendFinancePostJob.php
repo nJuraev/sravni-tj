@@ -12,6 +12,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Отправка сгенерированного поста в Telegram-канал. Диспатчится обычным
@@ -44,11 +45,15 @@ class SendFinancePostJob implements ShouldQueue
         }
 
         try {
-            $sent = $telegram->sendMessage(
-                (int) $channelId,
-                $post->body,
-                parseMode: $post->kind === 'currency' ? 'HTML' : null,
-            );
+            // image_url есть только у generic/product/news (FinancePostPublisher
+            // не трогает currency) — для них фото с подписью, иначе как раньше.
+            $sent = $post->image_url !== null
+                ? $telegram->sendPhoto((int) $channelId, $post->image_url, Str::limit($post->body, 1020))
+                : $telegram->sendMessage(
+                    (int) $channelId,
+                    $post->body,
+                    parseMode: $post->kind === 'currency' ? 'HTML' : null,
+                );
         } catch (\Throwable $e) {
             $post->forceFill(['status' => 'failed', 'error' => $e->getMessage()])->save();
 
@@ -56,7 +61,8 @@ class SendFinancePostJob implements ShouldQueue
         }
 
         if (! $sent) {
-            $post->forceFill(['status' => 'failed', 'error' => 'TelegramService::sendMessage returned false.'])->save();
+            $method = $post->image_url !== null ? 'sendPhoto' : 'sendMessage';
+            $post->forceFill(['status' => 'failed', 'error' => "TelegramService::{$method} returned false."])->save();
 
             return;
         }
