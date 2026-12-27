@@ -38,9 +38,11 @@ class FinancePostPublisherTest extends TestCase
     private function fakeSuccess(): void
     {
         Http::fake([
-            '*openrouter.ai/api/v1/chat/completions*' => Http::response([
-                'choices' => [['message' => ['content' => 'Сгенерированный заголовок']]],
-            ]),
+            // Порядок ответов — порядок вызовов в publish(): сначала заголовок
+            // (resolveTitle), потом развёрнутый текст статьи (resolveArticleBody).
+            '*openrouter.ai/api/v1/chat/completions*' => Http::sequence()
+                ->push(['choices' => [['message' => ['content' => 'Сгенерированный заголовок']]]])
+                ->push(['choices' => [['message' => ['content' => "Развёрнутый абзац один.\n\nРазвёрнутый абзац два."]]]]),
             '*openrouter.ai/api/v1/images*' => Http::response([
                 'data' => [['b64_json' => base64_encode('fake-image-bytes'), 'media_type' => 'image/png']],
             ]),
@@ -74,7 +76,8 @@ class FinancePostPublisherTest extends TestCase
         $this->assertSame('published', $article->status);
         $this->assertNotNull($article->published_at);
         $this->assertSame('novosti', $article->category->slug);
-        $this->assertStringContainsString('<p>Первый абзац поста.</p>', $article->body_ru);
+        $this->assertStringContainsString('<p>Развёрнутый абзац один.</p>', $article->body_ru);
+        $this->assertStringNotContainsString('Первый абзац поста', $article->body_ru);
         $this->assertNotNull($article->cover_image);
         $this->assertSame($article->cover_image, $post->fresh()->image_url);
 
@@ -130,6 +133,32 @@ class FinancePostPublisherTest extends TestCase
         $article = Article::query()->where('finance_post_id', $post->id)->firstOrFail();
 
         $this->assertSame('Первая строка как заголовок', $article->title_ru);
+    }
+
+    public function test_article_body_failure_falls_back_to_telegram_body(): void
+    {
+        Http::fake([
+            // Заголовок — успех (1-я модель). Текст статьи — вся цепочка
+            // резервных моделей LlmService проваливается (4 модели — см.
+            // LlmService::DEFAULT_MODEL_CHAINS), поэтому 4 ответа 500 подряд.
+            '*openrouter.ai/api/v1/chat/completions*' => Http::sequence()
+                ->push(['choices' => [['message' => ['content' => 'Заголовок']]]])
+                ->push(['error' => 'boom'], 500)
+                ->push(['error' => 'boom'], 500)
+                ->push(['error' => 'boom'], 500)
+                ->push(['error' => 'boom'], 500),
+            '*openrouter.ai/api/v1/images*' => Http::response([
+                'data' => [['b64_json' => base64_encode('fake-image-bytes'), 'media_type' => 'image/png']],
+            ]),
+        ]);
+
+        $post = $this->makePost();
+
+        app(FinancePostPublisher::class)->publish($post, 'контекст');
+
+        $article = Article::query()->where('finance_post_id', $post->id)->firstOrFail();
+
+        $this->assertStringContainsString('<p>Первый абзац поста.</p>', $article->body_ru);
     }
 
     public function test_does_not_duplicate_article_on_second_call(): void

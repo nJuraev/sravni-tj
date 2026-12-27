@@ -60,6 +60,16 @@ PROMPT;
 на русском языке, без кавычек, без точки в конце, без Markdown.
 PROMPT;
 
+    private const ARTICLE_SYSTEM_PROMPT = <<<'PROMPT'
+Ты — автор блога sravni.tj (агрегатор банковских продуктов Таджикистана).
+Напиши статью на русском языке по теме ниже — разверни её подробнее, чем короткий
+пост для Telegram: 1500-3000 символов, несколько абзацев, разделяй абзацы пустой
+строкой. Пиши живым, понятным языком, без канцелярита. Не используй Markdown-разметку
+(заголовки #, списки, таблицы) — только обычный текст абзацами. Не придумывай цифры,
+ставки или курсы — используй только то, что дано в контексте пользователя. Не добавляй
+хэштеги.
+PROMPT;
+
     /**
      * @throws RuntimeException при неподдерживаемом провайдере, отсутствии ключа или неуспешном ответе
      */
@@ -74,6 +84,18 @@ PROMPT;
     public function generatePostTitle(string $postBody): string
     {
         return $this->chat(self::TITLE_SYSTEM_PROMPT, $postBody);
+    }
+
+    /**
+     * Разворачивает тему в полноформатную статью для блога — отдельно от
+     * generatePostText(), который пишет короткий (до 800 символов) пост
+     * для Telegram. См. ТЗ.md §12.32.
+     *
+     * @throws RuntimeException при неподдерживаемом провайдере, отсутствии ключа или неуспешном ответе
+     */
+    public function generateArticleBody(string $context): string
+    {
+        return $this->chat(self::ARTICLE_SYSTEM_PROMPT, $context);
     }
 
     /**

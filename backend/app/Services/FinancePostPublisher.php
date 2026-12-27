@@ -54,7 +54,7 @@ PROMPT;
             $post->forceFill(['image_url' => $imageUrl])->save();
 
             $title = $this->resolveTitle($post);
-            $bodyHtml = $this->bodyToHtml($post->body);
+            $bodyHtml = $this->bodyToHtml($this->resolveArticleBody($post, $context));
 
             [$relatedBankId, $relatedProductId] = $this->resolveRelated($post);
 
@@ -95,6 +95,26 @@ PROMPT;
             $firstLine = trim(explode("\n", trim($post->body))[0]);
 
             return Str::limit($firstLine, 80);
+        }
+    }
+
+    /**
+     * Текст статьи для блога генерируется отдельно от $post->body (короткий
+     * Telegram-пост, до 800 символов) — развёрнутым, через свой системный
+     * промпт (см. LlmService::generateArticleBody). Фоллбэк при ошибке —
+     * тот же Telegram-текст, лучше короткая статья, чем совсем без неё.
+     */
+    private function resolveArticleBody(FinancePost $post, string $context): string
+    {
+        try {
+            return $this->llm->generateArticleBody($context);
+        } catch (\Throwable $e) {
+            Log::warning('FinancePostPublisher: article body generation failed, using telegram body fallback.', [
+                'finance_post_id' => $post->id,
+                'exception' => $e->getMessage(),
+            ]);
+
+            return $post->body;
         }
     }
 

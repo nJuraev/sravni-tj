@@ -13,7 +13,7 @@ use RuntimeException;
  * отдельный от chat/completions эндпоинт — см. LlmService для текста).
  * Единственный поддерживаемый провайдер: конфиг (services.image_ai.model)
  * не привязан к services.ai.provider — текст и картинка могут идти через
- * разных провайдеров (сейчас: DeepSeek для текста, OpenRouter для картинок).
+ * разных провайдеров, даже когда оба сейчас настроены на OpenRouter.
  */
 class ImageGenerationService
 {
